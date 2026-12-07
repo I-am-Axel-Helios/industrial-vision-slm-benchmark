@@ -7,7 +7,6 @@ Modes :
 """
 
 import argparse
-import hashlib
 import json
 import sys
 
@@ -15,6 +14,12 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
+
+from src.common.integrity import sha256_text
+from src.common.io import load_json, load_jsonl, save_json_exclusive
 DATASET = ROOT / "data" / "evaluation" / "questions.jsonl"
 MANIFEST = ROOT / "data" / "evaluation" / "freeze_manifest.json"
 
@@ -34,15 +39,12 @@ def content_sha256(records):
     ) + "\n"
 
     # Calcul de l'empreinte cryptographique
-    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+    return sha256_text(normalized)
 
 def build_manifest():
     """Contrôler le dataset & construire son manifeste."""
 
-    records = [
-        json.loads(line) for line in DATASET.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
+    records = load_jsonl(DATASET)
 
     ids = [record["id"] for record in records]
 
@@ -100,10 +102,7 @@ def main():
                 print("[ERREUR] Le manifeste existe déjà. Utilise le mode verify.")
                 return 1
 
-            MANIFEST.write_text(
-                json.dumps(current, ensure_ascii=False, indent=2) + "\n", 
-                encoding="utf-8"
-            )
+            save_json_exclusive(MANIFEST, current)
 
             print("[OK] Manifeste créé :", MANIFEST)
 
@@ -112,9 +111,7 @@ def main():
                 print("[ERREUR] Aucun manifeste à vérifier")
                 return 1
 
-            frozen = json.loads(
-                MANIFEST.read_text(encoding="utf-8")
-            )
+            frozen = load_json(MANIFEST)
 
             if frozen != current:
                 print("[ERREUR] Le dataset diffère de la version figée.")
@@ -136,6 +133,7 @@ def main():
 
     except(AssertionError, KeyError, OSError, ValueError) as error:
         print("[ERREUR]", error)
+        return 1
 
 if __name__ == "__main__":
     sys.exit(main())

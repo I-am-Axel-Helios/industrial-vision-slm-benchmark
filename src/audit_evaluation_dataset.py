@@ -10,7 +10,6 @@ Contrôle :
 - les ressemblances potentielles entre questions dev et test.
 """
 
-import json
 import sys
 from collections import Counter
 from difflib import SequenceMatcher
@@ -18,6 +17,11 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
+
+from src.common.io import load_jsonl
 DATASET = ROOT / "data" / "evaluation" / "questions.jsonl"
 
 EXPECTED_TOPICS = {"filtering", "segmentation", "morphology", "edges", "industrial_inspection",}
@@ -27,10 +31,7 @@ EXPECTED_IDS = {
 
 def main():
     # Chargement des questions JSONL
-    with DATASET.open("r", encoding="utf-8") as file:
-        records = [
-            json.loads(line) for line in file if line.strip()
-        ]
+    records = load_jsonl(DATASET)
 
     errors = []
     warnings = []
